@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "predev": "node scripts/fetch-assets.mjs",
+    "build:vm": "node scripts/build-vm.mjs",
+    "test:challenges": "node scripts/test-challenges.mjs",
     "dev": "vite",
     "prebuild": "node scripts/fetch-assets.mjs",
     "build": "tsc && vite build",
@@ -27,8 +29,10 @@
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "marked": "^18.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "v86": "^0.5.473"
+    "v86": "^0.5.473",
+    "yaml": "^2.9.1"
   }
 }

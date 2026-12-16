@@ -1,0 +1,2 @@
+# Copied into the Linux image, where CRLF line endings would break them.
+frontend/alpine/* text eol=lf

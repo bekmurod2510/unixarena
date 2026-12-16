@@ -1,15 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { V86 } from "v86";
 import wasmUrl from "v86/build/v86.wasm?url";
+import { setUp, type Challenge } from "../challenges/engine";
+import { Agent } from "../vm/agent";
+import { HARDWARE } from "../vm-config.js";
 
-const PROMPT = "~% ";
+interface Props {
+  challenge: Challenge;
+  /** Called when the challenge is set up and the learner can start typing. */
+  onReady: (agent: Agent) => void;
+}
 
-/** A Linux VM running in the browser, shown as a full-size terminal. */
-export default function Terminal() {
+/**
+ * Alpine Linux running in the browser, prepared for one challenge.
+ * Every mount is a fresh machine: change the `key` to reset it.
+ */
+export default function Terminal({ challenge, onReady }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"starting" | "ready" | "failed">("starting");
 
   useEffect(() => {
     const container = containerRef.current!;
@@ -24,65 +35,102 @@ export default function Terminal() {
     term.loadAddon(fit);
     term.open(container);
     fit.fit();
-    term.focus();
-    term.write("Booting Linux ...\r\n");
 
+    // The VM does not boot here. It restores a snapshot of an already booted
+    // machine (built by `npm run build:vm`), and fetches files from the Alpine
+    // root filesystem over HTTP the first time each one is used.
     const emulator = new V86({
       wasm_path: wasmUrl,
       bios: { url: "/v86/seabios.bin" },
       vga_bios: { url: "/v86/vgabios.bin" },
-      bzimage: { url: "/v86/linux.bin" },
-      cmdline: "tsc=reliable mitigations=off random.trust_cpu=on",
-      memory_size: 128 * 1024 * 1024,
-      filesystem: {},
-      autostart: true,
+      filesystem: {
+        basefs: "/v86/alpine/fs.json",
+        baseurl: "/v86/alpine/rootfs/",
+      },
+      ...HARDWARE,
+      initial_state: { url: "/v86/alpine/state.bin.zst" },
+      // Started below. With autostart, a VM destroyed while it is still loading
+      // would start anyway and keep running unseen.
+      autostart: false,
       disable_keyboard: true,
       disable_mouse: true,
+    });
+    const agent = new Agent(emulator);
+
+    let disposed = false;
+    let loaded = false;
+    let ready = false;
+
+    // Linux cannot see the size of a serial terminal, so we tell it. Going
+    // through the agent keeps this out of whatever the learner is running.
+    const syncSize = () =>
+      agent.run(`stty -F /dev/ttyS0 rows ${term.rows} cols ${term.cols}`).catch(() => {});
+
+    emulator.add_listener("emulator-loaded", () => {
+      loaded = true;
+      if (disposed) void emulator.destroy();
+      else void emulator.run();
+    });
+
+    emulator.add_listener("emulator-started", async () => {
+      try {
+        await setUp(agent, challenge);
+        await syncSize();
+        if (disposed) return;
+        ready = true;
+        send("\x0c"); // Ctrl+L: the shell clears the screen and prints its prompt.
+        setStatus("ready");
+        term.focus();
+        onReady(agent);
+      } catch (error) {
+        if (disposed) return;
+        console.error(error);
+        setStatus("failed");
+      }
+    });
+
+    emulator.add_listener("serial0-output-byte", (byte: number) => {
+      if (!disposed) term.write(Uint8Array.of(byte));
     });
 
     const encoder = new TextEncoder();
     const send = (text: string) => emulator.serial_send_bytes(0, encoder.encode(text));
-
-    // The guest talks to us over its first serial port. Linux cannot see the
-    // size of a serial terminal, so we tell it with `stty` when the size changes.
-    const syncSize = () => send(`stty rows ${term.rows} cols ${term.cols}\n`);
-
-    let disposed = false;
-    let booted = false;
-    let tail = "";
-
-    emulator.add_listener("serial0-output-byte", (byte: number) => {
-      if (disposed) return;
-      term.write(Uint8Array.of(byte));
-
-      if (booted) return;
-      tail = (tail + String.fromCharCode(byte)).slice(-PROMPT.length);
-      if (tail === PROMPT) {
-        booted = true;
-        syncSize();
-        send("clear\n");
-      }
-    });
-
     const input = term.onData((data) => {
-      if (booted) send(data);
+      if (ready) send(data);
     });
 
+    let resizeTimer = 0;
     const resizeObserver = new ResizeObserver(() => {
       const { rows, cols } = term;
       fit.fit();
-      if (booted && (term.rows !== rows || term.cols !== cols)) syncSize();
+      if (!ready || (term.rows === rows && term.cols === cols)) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(syncSize, 150);
     });
     resizeObserver.observe(container);
 
     return () => {
       disposed = true;
+      clearTimeout(resizeTimer);
       resizeObserver.disconnect();
       input.dispose();
-      void emulator.destroy();
+      if (loaded) void emulator.destroy();
       term.dispose();
     };
+    // The parent remounts this component with a new `key` for another challenge.
   }, []);
 
-  return <div ref={containerRef} className="h-full p-2" />;
+  return (
+    <div className="relative h-full p-3">
+      {/* No padding on this one: the fit addon would count it as usable space. */}
+      <div ref={containerRef} className="h-full" />
+      {status !== "ready" && (
+        <div role="status" className="absolute inset-0 grid place-items-center bg-[#0d1117] text-slate-400">
+          {status === "starting"
+            ? "Starting your Linux machine…"
+            : "The Linux machine could not start. Try Reset machine."}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -1,0 +1,44 @@
+id: new-teammate
+title: A new teammate
+module: Users and groups
+difficulty: medium
+description: |
+  Maria joins the team today and takes over the project in `/srv/shop`.
+
+  1. Create a group called `developers`.
+  2. Create a user called `maria` and add this user to `developers`.
+  3. Make `maria` the owner, and `developers` the group, of `/srv/shop` **and everything inside it**.
+hints:
+  - "On Alpine Linux, `addgroup <group>` creates a group and `adduser <user>` creates a user."
+  - "`addgroup <user> <group>` adds an existing user to a group. `id maria` shows the result."
+  - "`chown user:group path` changes the owner and group. Look up what `-R` does."
+setup: |
+  rm -rf /srv/shop
+  mkdir -p /srv/shop/src
+  echo "<h1>Shop</h1>" > /srv/shop/index.html
+  echo "total = 0" > /srv/shop/src/cart.py
+checks:
+  - name: The group developers exists
+    run: |
+      grep -q '^developers:' /etc/group || fail "There is no group called developers yet."
+  - name: maria exists and is in developers
+    run: |
+      id maria >/dev/null 2>&1 || fail "There is no user called maria yet."
+      id -nG maria | tr ' ' '\n' | grep -qx developers || fail "maria is not in developers. Current groups: $(id -nG maria)"
+  - name: /srv/shop belongs to maria and developers
+    run: |
+      [ -d /srv/shop ] || fail "/srv/shop is gone. Reset the machine to get it back."
+      for f in /srv/shop /srv/shop/index.html /srv/shop/src /srv/shop/src/cart.py; do
+        owner=$(stat -c %U:%G $f)
+        [ "$owner" = maria:developers ] || fail "$f belongs to $owner, expected maria:developers."
+      done
+solution: |
+  addgroup developers
+  adduser -D maria
+  addgroup maria developers
+  chown -R maria:developers /srv/shop
+wrong: |
+  addgroup developers
+  adduser -D maria
+  addgroup maria developers
+  chown maria:developers /srv/shop

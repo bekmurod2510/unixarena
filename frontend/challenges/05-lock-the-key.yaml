@@ -1,0 +1,38 @@
+id: lock-the-key
+title: Lock the key
+module: Permissions
+difficulty: medium
+description: |
+  A colleague left two files with the wrong permissions:
+
+  - `~/deploy/server.key` is a private key, and right now every user on the machine can read it. Only its owner should be able to **read and write** it, and nobody else should have any access.
+  - `~/deploy/deploy.sh` is a script that does not start. Let its owner **read, write and execute** it, and everyone else only **read and execute** it.
+
+  Use `ls -l ~/deploy` to see the current permissions.
+hints:
+  - "`chmod` changes permissions. Each digit is for the owner, the group and everyone else, in that order."
+  - "Read is 4, write is 2 and execute is 1. Add them up: read and write is 6, all three is 7."
+setup: |
+  rm -rf ~/deploy
+  mkdir ~/deploy
+  echo "-----BEGIN PRIVATE KEY-----" > ~/deploy/server.key
+  printf '#!/bin/bash\necho "Deployed."\n' > ~/deploy/deploy.sh
+  chmod 644 ~/deploy/server.key ~/deploy/deploy.sh
+checks:
+  - name: Only the owner can read and write server.key
+    run: |
+      [ -f ~/deploy/server.key ] || fail "~/deploy/server.key is gone. Reset the machine to get it back."
+      mode=$(stat -c %a ~/deploy/server.key)
+      [ "$mode" = 600 ] || fail "server.key has mode $mode, expected 600."
+  - name: deploy.sh can be executed, but only changed by its owner
+    run: |
+      [ -f ~/deploy/deploy.sh ] || fail "~/deploy/deploy.sh is gone. Reset the machine to get it back."
+      mode=$(stat -c %a ~/deploy/deploy.sh)
+      [ "$mode" = 777 ] && fail "deploy.sh has mode 777, so every user can change it. Expected 755."
+      [ "$mode" = 755 ] || fail "deploy.sh has mode $mode, expected 755."
+solution: |
+  chmod 600 ~/deploy/server.key
+  chmod 755 ~/deploy/deploy.sh
+wrong: |
+  chmod 600 ~/deploy/server.key
+  chmod 777 ~/deploy/deploy.sh

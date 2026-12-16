@@ -6,6 +6,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "jsx": "react-jsx",
+    "allowJs": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true

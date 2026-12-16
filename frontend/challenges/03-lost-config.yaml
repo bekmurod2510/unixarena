@@ -1,0 +1,42 @@
+id: lost-config
+title: The lost config file
+module: Finding things
+difficulty: easy
+description: |
+  Somewhere under `~/server` there is a file called `app.conf`. Nobody remembers where, and there are a lot of directories.
+
+  Find it, then write its **full path** (starting with `/`) into `~/answer.txt`.
+hints:
+  - "`find <directory> -name <name>` searches a directory and everything below it."
+  - "Start the search from a full path, such as `/root/server` or `~/server`, and `find` prints full paths."
+  - "`command > file` saves the output of a command in a file."
+setup: |
+  rm -rf ~/server ~/answer.txt
+  for a in api auth cache mail web; do
+    for b in bin data etc lib tmp; do
+      mkdir -p ~/server/$a/$b/v1 ~/server/$a/$b/v2
+    done
+  done
+  echo "port=8080" > ~/server/mail/lib/v2/app.conf
+  echo "port=80" > ~/server/web/etc/app.conf.bak
+  echo "port=80" > ~/server/api/etc/v1/myapp.conf
+checks:
+  - name: ~/answer.txt exists
+    run: |
+      [ -f ~/answer.txt ] || fail "There is no file at ~/answer.txt yet."
+      [ -s ~/answer.txt ] || fail "~/answer.txt is empty."
+  - name: It contains the full path of app.conf
+    run: |
+      [ -f ~/answer.txt ] || fail "Create ~/answer.txt first."
+      answer=$(cat ~/answer.txt)
+      [ "$(wc -l < ~/answer.txt)" -le 1 ] || fail "~/answer.txt should contain one path, but it has several lines."
+      case $answer in
+        /root/server/mail/lib/v2/app.conf) ;;
+        *.bak|*myapp.conf) fail "$answer has a similar name, but it is not app.conf." ;;
+        /*) fail "$answer is not where app.conf is." ;;
+        *) fail "Expected a full path starting with /. Found: $answer" ;;
+      esac
+solution: |
+  find ~/server -name app.conf > ~/answer.txt
+wrong: |
+  find ~/server -name "*app.conf*" > ~/answer.txt

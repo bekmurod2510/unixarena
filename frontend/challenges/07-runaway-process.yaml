@@ -1,0 +1,33 @@
+id: runaway-process
+title: The process that will not stop
+module: Processes
+difficulty: medium
+description: |
+  Two programs are running in the background on this machine: `webshop`, which customers are using, and `runaway`, which got stuck.
+
+  Stop `runaway`, but keep `webshop` running.
+
+  `runaway` ignores polite requests, so check that it is really gone.
+hints:
+  - "`ps` lists the running processes. The number in the first column is the process ID (PID)."
+  - "`kill <PID>` asks a process to stop. A process can ignore that."
+  - "`kill -9 <PID>` sends the KILL signal, which a process cannot ignore."
+setup: |
+  printf '#!/bin/sh\ntrap "" TERM INT HUP\nwhile :; do sleep 2; done\n' > /usr/local/bin/runaway
+  printf '#!/bin/sh\nwhile :; do sleep 2; done\n' > /usr/local/bin/webshop
+  chmod 755 /usr/local/bin/runaway /usr/local/bin/webshop
+  setsid runaway >/dev/null 2>&1 </dev/null &
+  setsid webshop >/dev/null 2>&1 </dev/null &
+  sleep 1
+checks:
+  - name: runaway has stopped
+    run: |
+      pid=$(pgrep -x runaway | head -n 1)
+      [ -z "$pid" ] || fail "runaway is still running with PID $pid."
+  - name: webshop is still running
+    run: |
+      pgrep -x webshop >/dev/null || fail "webshop is not running any more. Reset the machine to start it again."
+solution: |
+  kill -9 $(pgrep -x runaway)
+wrong: |
+  kill $(pgrep -x runaway)

@@ -1,0 +1,57 @@
+id: read-the-logs
+title: What broke last night?
+module: Text processing
+difficulty: medium
+description: |
+  The website had problems last night. `~/access.log` has one line per request:
+
+  ```
+  10.0.0.7 GET /cart 200 512
+  ```
+
+  The columns are the visitor's **IP address**, the method, the page, the **status code** and the response size in bytes.
+
+  1. Count the requests that ended with status `500` and write the number to `~/errors.txt`.
+  2. Find the IP address that made the most requests and write it to `~/top-ip.txt`.
+hints:
+  - "Try `grep 500 ~/access.log | head`. Is every one of those lines really a status 500?"
+  - "`awk '$4 == 500' file` prints only the lines whose fourth column is 500. `wc -l` counts lines."
+  - "`sort | uniq -c` counts repeated lines. Adding `| sort -rn | head -n 1` keeps the most frequent one."
+setup: |
+  rm -f ~/errors.txt ~/top-ip.txt
+  awk 'BEGIN {
+    for (i = 1; i <= 400; i++) {
+      ip = (i % 5 == 0) ? "10.0.0.23" : "10.0.0." (i % 37 + 30)
+      page = (i % 11 == 0) ? "/item/500" : (i % 3 == 0) ? "/cart" : "/home"
+      status = (i % 17 == 0) ? 500 : (i % 13 == 0) ? 404 : 200
+      size = (i % 7 == 0) ? 1500 : 512
+      print ip, "GET", page, status, size
+    }
+  }' > ~/access.log
+checks:
+  - name: errors.txt has the number of failed requests
+    run: |
+      [ -f ~/errors.txt ] || fail "There is no file at ~/errors.txt yet."
+      found=$(tr -d '[:space:]' < ~/errors.txt)
+      case $found in
+        23) ;;
+        "") fail "~/errors.txt is empty." ;;
+        *[!0-9]*) fail "~/errors.txt should contain only a number. Found: $(head -n 1 ~/errors.txt)" ;;
+        *) fail "$found is not right. Make sure you only count lines where the status column is 500." ;;
+      esac
+  - name: top-ip.txt has the busiest IP address
+    run: |
+      [ -f ~/top-ip.txt ] || fail "There is no file at ~/top-ip.txt yet."
+      found=$(head -n 1 ~/top-ip.txt)
+      case $(echo $found) in
+        10.0.0.23) ;;
+        "") fail "~/top-ip.txt is empty." ;;
+        *" 10.0.0.23") fail "That is the right address, but the file should contain only the address, without the count." ;;
+        *) fail "\"$found\" is not the address with the most requests." ;;
+      esac
+solution: |
+  awk '$4 == 500' ~/access.log | wc -l > ~/errors.txt
+  awk '{print $1}' ~/access.log | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' > ~/top-ip.txt
+wrong: |
+  grep -c 500 ~/access.log > ~/errors.txt
+  awk '{print $1}' ~/access.log | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}' > ~/top-ip.txt

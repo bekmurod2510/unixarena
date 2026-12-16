@@ -1,0 +1,52 @@
+id: tidy-downloads
+title: Tidy up the downloads
+module: Files and directories
+difficulty: easy
+description: |
+  `~/downloads` is a mess of photos, logs and documents.
+
+  1. Move every `.jpg` file into `~/pictures`. That directory does not exist yet.
+  2. Delete every `.log` file.
+  3. Leave everything else where it is.
+
+  Look closely at the file names before you start: `ls -l ~/downloads`.
+hints:
+  - "A wildcard matches many files at once: `*.jpg` means every name ending in `.jpg`."
+  - "`mv` takes many files when the last argument is a directory: `mv *.jpg ~/pictures/`."
+  - "The shell keeps names with spaces in one piece when a wildcard matches them. If you type such a name yourself, put it in quotes."
+setup: |
+  rm -rf ~/pictures ~/downloads
+  mkdir ~/downloads && cd ~/downloads
+  for f in beach.jpg cat.jpg "summer trip.jpg" install.log "old errors.log" cv.txt "log book.txt"; do
+    echo "contents of $f" > "$f"
+  done
+checks:
+  - name: All photos are in ~/pictures
+    run: |
+      [ -d ~/pictures ] || fail "There is no directory called ~/pictures yet."
+      for f in beach.jpg cat.jpg "summer trip.jpg"; do
+        [ -f ~/pictures/"$f" ] || fail "\"$f\" is not in ~/pictures."
+      done
+  - name: No photos are left in ~/downloads
+    run: |
+      for f in ~/downloads/*.jpg; do
+        [ ! -e "$f" ] || fail "\"${f##*/}\" is still in ~/downloads. Move it instead of copying it."
+      done
+  - name: The log files are gone
+    run: |
+      for f in ~/downloads/*.log; do
+        [ ! -e "$f" ] || fail "\"${f##*/}\" is still in ~/downloads."
+      done
+  - name: The other files are untouched
+    run: |
+      for f in cv.txt "log book.txt"; do
+        [ "$(cat ~/downloads/"$f" 2>/dev/null)" = "contents of $f" ] || fail "\"$f\" should still be in ~/downloads, unchanged. Reset the machine to get it back."
+      done
+solution: |
+  mkdir ~/pictures
+  mv ~/downloads/*.jpg ~/pictures/
+  rm ~/downloads/*.log
+wrong: |
+  mkdir ~/pictures
+  mv ~/downloads/*.jpg ~/pictures/
+  rm ~/downloads/*log*

@@ -1,0 +1,38 @@
+id: first-notes
+title: A place for your notes
+module: Files and directories
+difficulty: easy
+description: |
+  Every Linux user needs somewhere to keep notes. Yours does not exist yet.
+
+  In your home directory (`~`):
+
+  1. Create a directory called `notes`.
+  2. Inside it, create another directory called `linux`.
+  3. Inside `linux`, create a file called `commands.txt` that contains the line `pwd shows where I am`.
+hints:
+  - "`mkdir` creates directories. With `-p` it creates the parent directories too."
+  - "`echo \"some text\" > file` writes text into a file and creates the file if needed."
+setup: |
+  rm -rf ~/notes
+checks:
+  - name: The directory ~/notes/linux exists
+    run: |
+      [ -e ~/notes ] || fail "There is no ~/notes yet."
+      [ -d ~/notes ] || fail "~/notes exists, but it is a file, not a directory."
+      [ -d ~/notes/linux ] || fail "~/notes exists, but there is no directory called linux inside it."
+  - name: commands.txt is in the right place
+    run: |
+      [ -f ~/notes/linux/commands.txt ] || fail "There is no file at ~/notes/linux/commands.txt."
+  - name: commands.txt contains the line
+    run: |
+      f=~/notes/linux/commands.txt
+      [ -f $f ] || fail "Create commands.txt first."
+      [ -s $f ] || fail "commands.txt is empty."
+      grep -qxF "pwd shows where I am" $f || fail "Expected the line: pwd shows where I am. Found: $(head -n 1 $f)"
+solution: |
+  mkdir -p ~/notes/linux
+  echo "pwd shows where I am" > ~/notes/linux/commands.txt
+wrong: |
+  mkdir ~/notes
+  echo "pwd shows where I am" > ~/notes/commands.txt

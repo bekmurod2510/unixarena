@@ -13,3 +13,31 @@
 .xterm .xterm-viewport::-webkit-scrollbar {
   display: none;
 }
+
+/* Challenge text is rendered from Markdown, so it has no utility classes. */
+@layer components {
+  .prose-challenge {
+    @apply leading-relaxed;
+  }
+  .prose-challenge > * + * {
+    @apply mt-3;
+  }
+  .prose-challenge ol {
+    @apply list-decimal space-y-1.5 pl-5;
+  }
+  .prose-challenge ul {
+    @apply list-disc space-y-1.5 pl-5;
+  }
+  .prose-challenge strong {
+    @apply font-semibold text-slate-100;
+  }
+  .prose-challenge code {
+    @apply rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[0.9em] text-emerald-300;
+  }
+  .prose-challenge pre {
+    @apply overflow-x-auto rounded-md bg-slate-950 p-3;
+  }
+  .prose-challenge pre code {
+    @apply bg-transparent p-0 text-slate-200;
+  }
+}

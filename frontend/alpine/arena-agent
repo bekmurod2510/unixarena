@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs scripts for the web app: challenge setup and challenge checks.
+#
+# init keeps this attached to the second serial port, so nothing it does shows
+# up in the learner's terminal, which is on the first one. For each request the
+# app writes /var/lib/arena/<id>.sh into the file system and sends "<id>" here.
+# The reply is one line: "<id> <exit code> <output in base64>".
+# The other side of this protocol is src/vm/agent.ts.
+
+stty raw -echo
+cd /root
+export HOME=/root USER=root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+while read -r id; do
+  script=/var/lib/arena/$id.sh
+  output=/run/arena.out
+  # A file, not a pipe: a process the script leaves running would hold a pipe open.
+  timeout 20 bash "$script" >"$output" 2>&1 </dev/null
+  echo "$id $? $(base64 -w 0 "$output")"
+  rm -f "$script"
+done

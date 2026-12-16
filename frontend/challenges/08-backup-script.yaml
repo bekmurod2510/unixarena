@@ -1,0 +1,77 @@
+id: backup-script
+title: Write a backup script
+module: Shell scripting
+difficulty: hard
+description: |
+  Write a script at `~/backup.sh` that backs up any directory you give it:
+
+  ```
+  ~/backup.sh ~/website
+  ```
+
+  This should create `~/backups/website.tar.gz` with the directory inside.
+
+  - The script must be executable.
+  - It creates `~/backups` if that does not exist.
+  - If the directory does not exist, it exits with a status **other than 0** and creates no archive.
+
+  Your script is tested with several directories, not only `~/website`. Use `nano ~/backup.sh` to edit it: `Ctrl+O` then `Enter` saves, `Ctrl+X` exits.
+hints:
+  - "Start the file with `#!/bin/bash`. Inside a script, `$1` is the first argument. `chmod +x` makes the file executable."
+  - "`basename \"$1\"` gives the last part of a path, and `tar -czf archive.tar.gz -C parent name` packs the directory `name` found in `parent`."
+  - "Some directory names contain spaces. Put quotes around every variable: `\"$1\"`."
+  - "`if [ ! -d \"$1\" ]; then exit 1; fi` stops the script when the directory does not exist."
+setup: |
+  rm -rf ~/backups ~/backup.sh ~/website
+  mkdir -p ~/website/css
+  echo "<h1>Hello</h1>" > ~/website/index.html
+  echo "h1 { color: teal }" > ~/website/css/style.css
+checks:
+  - name: ~/backup.sh exists and is executable
+    run: |
+      [ -f ~/backup.sh ] || fail "There is no file at ~/backup.sh yet."
+      [ -x ~/backup.sh ] || fail "~/backup.sh is not executable. Its mode is $(stat -c %a ~/backup.sh)."
+  - name: It backs up ~/website
+    run: |
+      [ -x ~/backup.sh ] || fail "The script cannot be started yet."
+      rm -rf ~/backups
+      out=$(timeout 8 ~/backup.sh ~/website 2>&1) || fail "The script stopped with an error: $(echo "$out" | tail -n 1)"
+      [ -f ~/backups/website.tar.gz ] || fail "The script ran, but did not create ~/backups/website.tar.gz."
+      list=$(tar -tzf ~/backups/website.tar.gz 2>&1) || fail "website.tar.gz is not a valid .tar.gz archive."
+      echo "$list" | grep -q 'website/css/style.css$' || fail "The archive does not contain website/css/style.css."
+  - name: It handles a directory name with spaces
+    run: |
+      [ -x ~/backup.sh ] || fail "The script cannot be started yet."
+      dir=$(mktemp -d) && mkdir "$dir/my photos" && echo hi > "$dir/my photos/a.txt"
+      out=$(timeout 8 ~/backup.sh "$dir/my photos" 2>&1); code=$?
+      ok=no; tar -tzf ~/backups/"my photos.tar.gz" 2>/dev/null | grep -q 'my photos/a.txt$' && ok=yes
+      rm -rf "$dir" ~/backups/"my photos.tar.gz"
+      [ $code = 0 ] || fail "With a directory called \"my photos\" the script stopped with an error: $(echo "$out" | tail -n 1)"
+      [ $ok = yes ] || fail "With a directory called \"my photos\" there was no correct \"my photos.tar.gz\"."
+  - name: It refuses a directory that does not exist
+    run: |
+      [ -x ~/backup.sh ] || fail "The script cannot be started yet."
+      timeout 8 ~/backup.sh /no/such/place >/dev/null 2>&1; code=$?
+      left=no; [ -e ~/backups/place.tar.gz ] && left=yes; rm -f ~/backups/place.tar.gz
+      [ $code != 0 ] || fail "For a directory that does not exist, the script exited with status 0."
+      [ $left = no ] || fail "For a directory that does not exist, the script still created an archive."
+solution: |
+  cat > ~/backup.sh <<'SCRIPT'
+  #!/bin/bash
+  if [ ! -d "$1" ]; then
+    echo "No such directory: $1"
+    exit 1
+  fi
+  mkdir -p ~/backups
+  name=$(basename "$1")
+  tar -czf ~/backups/"$name".tar.gz -C "$(dirname "$1")" "$name"
+  SCRIPT
+  chmod +x ~/backup.sh
+wrong: |
+  cat > ~/backup.sh <<'SCRIPT'
+  #!/bin/bash
+  mkdir -p ~/backups
+  name=$(basename $1)
+  tar -czf ~/backups/$name.tar.gz -C $(dirname $1) $name
+  SCRIPT
+  chmod +x ~/backup.sh
